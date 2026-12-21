@@ -1,0 +1,141 @@
+Практическая работа № 8. Самопроверка и локальная демонстрация обмена.
+
+$ python -m unittest test_selfcheck.py -v
+test_01_scan_pattern (test_selfcheck.FileExchangeChecks.test_01_scan_pattern) ... ok
+test_02_sha256 (test_selfcheck.FileExchangeChecks.test_02_sha256) ... ok
+test_03_exchange (test_selfcheck.FileExchangeChecks.test_03_exchange) ... ok
+test_04_corrupted_file_is_rejected (test_selfcheck.FileExchangeChecks.test_04_corrupted_file_is_rejected) ... ok
+test_05_csv_report (test_selfcheck.FileExchangeChecks.test_05_csv_report) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.005s
+
+OK
+Код завершения: 0
+
+$ python file_exchange_starter.py prepare
+Создана учебная структура: ./workspace
+Код завершения: 0
+
+$ python file_exchange_starter.py scan --pattern *.txt
+[
+  {
+    "name": "log.txt",
+    "relative_path": "log.txt",
+    "size_bytes": 35,
+    "modified": "2026-12-21T14:17:55"
+  },
+  {
+    "name": "notes.txt",
+    "relative_path": "notes.txt",
+    "size_bytes": 82,
+    "modified": "2026-12-21T14:17:55"
+  },
+  {
+    "name": "task.txt",
+    "relative_path": "nested/task.txt",
+    "size_bytes": 54,
+    "modified": "2026-12-21T14:17:55"
+  }
+]
+Код завершения: 0
+
+$ python file_exchange_starter.py scan --pattern *.txt --min-size 50
+[
+  {
+    "name": "notes.txt",
+    "relative_path": "notes.txt",
+    "size_bytes": 82,
+    "modified": "2026-12-21T14:17:55"
+  },
+  {
+    "name": "task.txt",
+    "relative_path": "nested/task.txt",
+    "size_bytes": 54,
+    "modified": "2026-12-21T14:17:55"
+  }
+]
+Код завершения: 0
+
+$ python file_exchange_starter.py pack --file notes.txt --sender team_A --recipient team_B
+Создан пакет: ./workspace/outbox/team_A__team_B__notes.zip
+Код завершения: 0
+
+$ python tamper_demo.py workspace/outbox/team_A__team_B__notes.zip
+Создан повреждённый тестовый пакет: workspace/outbox/corrupted_team_A__team_B__notes.zip
+Исходный пакет не изменён.
+Код завершения: 0
+
+Манифест исходного пакета:
+{
+  "version": 1,
+  "sender": "team_A",
+  "recipient": "team_B",
+  "filename": "notes.txt",
+  "size_bytes": 82,
+  "created_utc": "2026-12-21T11:17:55+00:00",
+  "sha256": "881085d9a7a02f9f92a7f599bf410e5dba269e433e297444a1fc0b1268d63e7a"
+}
+$ python file_exchange_starter.py receive --package workspace/outbox/corrupted_team_A__team_B__notes.zip --recipient team_B
+Traceback (most recent call last):
+  File "./file_exchange_starter.py", line 192, in <module>
+    main()
+  File "./file_exchange_starter.py", line 185, in main
+    print("Принято:", receive_package(Path(args.package), INBOX, args.recipient))
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "./file_exchange_starter.py", line 143, in receive_package
+    raise ValueError("Контрольная сумма SHA-256 не совпадает")
+ValueError: Контрольная сумма SHA-256 не совпадает
+Код завершения: 1
+
+Проверка: испорченный файл не сохранён; исходный ZIP не изменён. OK
+
+$ python file_exchange_starter.py receive --package workspace/outbox/team_A__team_B__notes.zip --recipient team_X
+Traceback (most recent call last):
+  File "./file_exchange_starter.py", line 192, in <module>
+    main()
+  File "./file_exchange_starter.py", line 185, in main
+    print("Принято:", receive_package(Path(args.package), INBOX, args.recipient))
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "./file_exchange_starter.py", line 129, in receive_package
+    raise ValueError("Пакет предназначен другому получателю")
+ValueError: Пакет предназначен другому получателю
+Код завершения: 1
+
+$ python file_exchange_starter.py receive --package workspace/outbox/team_A__team_B__notes.zip --recipient team_B
+Принято: ./workspace/inbox/notes.txt
+Код завершения: 0
+
+SHA-256 отправленного и принятого notes.txt совпадает: 881085d9a7a02f9f92a7f599bf410e5dba269e433e297444a1fc0b1268d63e7a
+
+$ python file_exchange_starter.py receive --package workspace/outbox/team_A__team_B__notes.zip --recipient team_B
+Traceback (most recent call last):
+  File "./file_exchange_starter.py", line 192, in <module>
+    main()
+  File "./file_exchange_starter.py", line 185, in main
+    print("Принято:", receive_package(Path(args.package), INBOX, args.recipient))
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "./file_exchange_starter.py", line 146, in receive_package
+    with destination.open("xb") as file:
+         ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileExistsError: [Errno 17] File exists: './workspace/inbox/notes.txt'
+Код завершения: 1
+
+Проверка: повторный приём не перезаписал файл. OK
+
+$ python file_exchange_starter.py pack --file sample.bin --sender team_B --recipient team_A
+Создан пакет: ./workspace/outbox/team_B__team_A__sample.zip
+Код завершения: 0
+
+$ python file_exchange_starter.py receive --package workspace/outbox/team_B__team_A__sample.zip --recipient team_A
+Принято: ./workspace/inbox/sample.bin
+Код завершения: 0
+
+SHA-256 отправленного и принятого sample.bin совпадает: 103597c5abb6113da596c18e9d1da69364eafe00a2bfaa8b12e53c44bd6b0429
+
+$ python file_exchange_starter.py report
+Отчёт: ./workspace/report.csv
+Код завершения: 0
